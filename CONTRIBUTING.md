@@ -4,6 +4,10 @@ Read the [code of conduct](CODE_OF_CONDUCT.md). For security concerns,
 follow the [private reporting guidance](SECURITY.md) before opening an
 issue or pull request.
 
+Git records the author name and email in every commit. Check both before
+pushing. Use a GitHub-provided noreply address to keep your email private.
+Use synthetic names and reserved example domains in fixtures and reports.
+
 ## Making a change
 
 1. Start a topic branch from `develop`. Discuss changes to the peer
