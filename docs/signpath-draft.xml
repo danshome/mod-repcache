@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Proposal only. The outer archive is the CI artifact. -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <zip-file path="mod_repcache-${version}-rc2-win64-VS18.zip">
+      <pe-file path="Release/modules/mod_repcache.so" original-filename="mod_repcache.so"
+               product-name="mod_repcache" company-name="RepCache Contributors"
+               product-version="${version}.0" file-version="${version}.0">
+        <authenticode-sign hash-algorithm="sha256" />
+      </pe-file>
+      <pe-file path="Release/bin/repcache.dll" original-filename="repcache.dll"
+               product-name="mod_repcache" company-name="RepCache Contributors"
+               product-version="${version}.0" file-version="${version}.0">
+        <authenticode-sign hash-algorithm="sha256" />
+      </pe-file>
+      <pe-file path="Release/bin/repcache-pair.exe" original-filename="repcache-pair.exe"
+               product-name="mod_repcache" company-name="RepCache Contributors"
+               product-version="${version}.0" file-version="${version}.0">
+        <authenticode-sign hash-algorithm="sha256" />
+      </pe-file>
+    </zip-file>
+  </zip-file>
+</artifact-configuration>

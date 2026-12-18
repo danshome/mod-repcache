@@ -1,0 +1,27 @@
+cmake_minimum_required(VERSION 3.20)
+# Build an isolated copy. Apache extensions in the same process can use other Lua ABIs.
+set(REPCACHE_LUA_ARCHIVE "" CACHE FILEPATH "Verified local Lua source archive for offline builds")
+set(lua_archive "${REPCACHE_LUA_ARCHIVE}")
+set(lua_digest "2335b6c582a52654f94612bf10d2f4672805d05329aa6568b1d8cd9e5c6fb8e6")
+if(NOT lua_archive)
+  set(lua_archive "${CMAKE_CURRENT_BINARY_DIR}/lua-5.4.9.tar.gz")
+  file(DOWNLOAD "https://www.lua.org/ftp/lua-5.4.9.tar.gz" "${lua_archive}"
+       EXPECTED_HASH "SHA256=${lua_digest}" TLS_VERIFY ON TIMEOUT 90)
+endif()
+file(SHA256 "${lua_archive}" actual)
+if(NOT actual STREQUAL lua_digest)
+  message(FATAL_ERROR "Unrecognized Lua source archive")
+endif()
+file(ARCHIVE_EXTRACT INPUT "${lua_archive}" DESTINATION "${CMAKE_CURRENT_BINARY_DIR}/embedded")
+set(lua_dir "${CMAKE_CURRENT_BINARY_DIR}/embedded/lua-5.4.9/src")
+file(GLOB lua_sources "${lua_dir}/*.c")
+list(FILTER lua_sources EXCLUDE REGEX "/(lua|luac|linit|loadlib|liolib|loslib|ldblib|lcorolib|lutf8lib|lmathlib)\\.c$")
+# Native callbacks are C++. Use Lua's C++ exception path throughout the
+# interpreter so rejected operations never longjmp across C++ stack frames.
+set_source_files_properties(${lua_sources} PROPERTIES LANGUAGE CXX)
+add_library(embedded_lua STATIC ${lua_sources})
+set_target_properties(embedded_lua PROPERTIES CXX_VISIBILITY_PRESET hidden POSITION_INDEPENDENT_CODE ON)
+target_include_directories(embedded_lua PUBLIC "${lua_dir}")
+if(NOT WIN32)
+  target_link_libraries(embedded_lua PUBLIC m)
+endif()

@@ -1,0 +1,171 @@
+# SPDX-License-Identifier: Apache-2.0
+# Adapted from mod_ja4 build tooling by the mod_repcache contributors.
+name: Build and test
+run-name: ${{ github.event_name == 'pull_request' && format('PR {0} {1} into {2}', github.event.number, github.event.pull_request.head.sha, github.event.pull_request.base.sha) || format('Build {0}', github.ref_name) }}
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+    branches: [develop, main]
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      source_sha:
+        type: string
+      preview_version:
+        type: string
+    outputs:
+      manifest:
+        description: SHA-256 of the exact tested package manifest
+        value: ${{ jobs.windows.outputs.manifest }}
+      package:
+        description: Tested Windows artifact
+        value: ${{ jobs.windows.outputs.package }}
+permissions:
+  contents: read
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  unix:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-26.04, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.source_sha || github.sha }}
+          persist-credentials: false
+      - name: Stamp a disposable preview
+        if: inputs.preview_version != ''
+        env:
+          PREVIEW_VERSION: ${{ inputs.preview_version }}
+        shell: bash
+        run: python ci/release_version.py "$PREVIEW_VERSION"
+      - name: Check the release tooling
+        run: python3 -B -m unittest discover -s ci -p 'test_release*.py' -v
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y apache2-dev libapache2-mod-security2 libssl-dev
+      - if: runner.os == 'macOS'
+        run: |
+          brew install httpd apr apr-util openssl@3
+          echo "CMAKE_PREFIX_PATH=$(brew --prefix httpd):$(brew --prefix apr):$(brew --prefix apr-util):$(brew --prefix openssl@3)" >> "$GITHUB_ENV"
+          echo "$(brew --prefix httpd)/bin" >> "$GITHUB_PATH"
+      - run: bash ci/unix.sh
+      - name: Verify standalone ModSecurity enforcement
+        if: runner.os == 'Linux'
+        run: |
+          python3 -B tests/httpd.py /usr/sbin/apache2 /usr/lib/apache2/modules dist --security
+          python3 -B tests/maps.py /usr/sbin/apache2 /usr/lib/apache2/modules dist --security --multiprocess
+          for trial in 1 2 3; do
+            echo "Replication run $trial"
+            python3 -B tests/cluster.py /usr/sbin/apache2 /usr/lib/apache2/modules dist --security --multiprocess --total 10000 --clients 32
+          done
+      - name: Check memory safety
+        if: runner.os == 'Linux'
+        run: |
+          cmake -S . -B build/sanitize -DBUILD_HTTPD=ON -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -Wall -Wextra"
+          cmake --build build/sanitize --parallel
+          ctest --test-dir build/sanitize --output-on-failure
+  windows:
+    outputs:
+      manifest: ${{ steps.receipt.outputs.manifest }}
+      package: runtime-win64
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.source_sha || github.sha }}
+          persist-credentials: false
+      - name: Stamp a disposable preview
+        if: inputs.preview_version != ''
+        env:
+          PREVIEW_VERSION: ${{ inputs.preview_version }}
+        shell: bash
+        run: python ci/release_version.py "$PREVIEW_VERSION"
+      - name: Install verified Apache Lounge Win64
+        run: ./ci/apache.ps1
+      - name: Build and run Debug and Release
+        run: ./ci/windows.ps1
+      - name: Verify optimized map transactions with AddressSanitizer
+        if: success() || failure()
+        run: ./ci/check-memory.ps1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: sdk-win64
+          path: dist/
+          if-no-files-found: error
+      - name: Stage runtime archive and release checksums
+        run: python ci/package.py dist runtime
+      - name: Test exact packaged runtime with two servers
+        run: |
+          $env:PATH = "C:\Apache24\bin;$env:PATH"
+          $version = (Get-Content VERSION -Raw).Trim()
+          $zip = Get-Item "runtime/mod_repcache-$version-win64-VS18.zip"
+          foreach ($algorithm in 'SHA256','SHA512') {
+              $expected = ((Get-Content "runtime/${algorithm}SUMS") -split ' ')[0]
+              if ((Get-FileHash $zip.FullName -Algorithm $algorithm).Hash -ne $expected) { throw 'Bad digest' }
+          }
+          Expand-Archive $zip.FullName -DestinationPath staged
+          ./ci/verify-runtime.ps1 -Root staged -Version $version -Mode Unsigned
+          $rejected = $false
+          try {
+            ./ci/verify-runtime.ps1 -Root staged -Version $version -Mode Signed -SignerSha256 ('0' * 64)
+          } catch {
+            if ($_.Exception.Message -notlike 'Invalid signer, signature or timestamp*') { throw }
+            $rejected = $true
+          }
+          if (!$rejected) { throw 'Unsigned input was accepted as signed' }
+          python -B tests/cluster.py C:\Apache24\bin\httpd.exe C:\Apache24\modules staged/Release --security --total 5000 --clients 24
+          if ($LASTEXITCODE) { throw 'Packaged runtime enforcement failed' }
+          python -B tests/recovery.py C:\Apache24\bin\httpd.exe C:\Apache24\modules staged/Release
+          if ($LASTEXITCODE) { throw 'Packaged runtime recovery failed' }
+          python -B tests/maps.py C:\Apache24\bin\httpd.exe C:\Apache24\modules staged/Release --security
+          if ($LASTEXITCODE) { throw 'Packaged map verification failed' }
+      - name: Bind release packaging to the tested manifest
+        id: receipt
+        shell: pwsh
+        run: |
+          $digest = (Get-FileHash -Algorithm SHA256 -LiteralPath runtime/SHA256SUMS).Hash
+          "manifest=$digest" >> $env:GITHUB_OUTPUT
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: runtime-win64
+          path: runtime/
+          if-no-files-found: error
+  service-test:
+    needs: windows
+    runs-on: windows-2022
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.source_sha || github.sha }}
+          persist-credentials: false
+      - name: Stamp a disposable preview
+        if: inputs.preview_version != ''
+        env:
+          PREVIEW_VERSION: ${{ inputs.preview_version }}
+        shell: bash
+        run: python ci/release_version.py "$PREVIEW_VERSION"
+      - name: Install verified Apache Lounge Win64
+        run: ./ci/apache.ps1
+      - name: Fetch this run's tested runtime
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$env:GITHUB_RUN_ID" --repo "$env:GITHUB_REPOSITORY" --name runtime-win64 --dir runtime
+          if ($LASTEXITCODE) { throw 'Cannot load the packaged runtime' }
+      - name: Run the package as two independent services
+        run: |
+          docker info --format '{{.OSType}}'
+          if ($LASTEXITCODE) { throw 'Docker engine unavailable' }
+          python -B tests/services.py runtime
+          if ($LASTEXITCODE) { throw 'Independent service tests failed' }

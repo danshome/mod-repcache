@@ -1,0 +1,24 @@
+name: Feature request
+description: Propose an improvement to mod_repcache.
+body:
+  - type: markdown
+    attributes:
+      value: Use synthetic examples only. Follow SECURITY.md privately for security concerns.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem should this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Proposed behavior
+      description: Explain what should happen during normal operation and peer loss.
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Alternatives and compatibility
+      description: Include expected effects on existing installations and performance.

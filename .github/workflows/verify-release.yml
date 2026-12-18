@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: Apache-2.0
+# Adapted from mod_ja4 build tooling by the mod_repcache contributors.
+name: Verify release
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: develop
+          persist-credentials: false
+      - name: Compare main to the latest publication, including prereleases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B ci/release.py audit

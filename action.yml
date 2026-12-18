@@ -1,0 +1,14 @@
+name: Build local RepCache SDK
+description: Compile and test the checked-out native SDK in the current isolated runner
+outputs:
+  sdk:
+    description: Directory containing the local C ABI and native libraries
+    value: ${{ steps.compile.outputs.sdk }}
+runs:
+  using: composite
+  steps:
+    - name: Compile the native cache and run its storage tests
+      id: compile
+      shell: pwsh
+      run: |
+        & "$env:GITHUB_ACTION_PATH/ci/sdk.ps1" -WorkRoot $env:RUNNER_TEMP

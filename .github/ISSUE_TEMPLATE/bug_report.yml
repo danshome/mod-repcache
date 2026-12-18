@@ -1,0 +1,34 @@
+name: Bug report
+description: Report a reproducible defect with synthetic data.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For suspected vulnerabilities, follow SECURITY.md privately.
+        Do not paste logs, credentials, addresses, identifiers or enrollment files.
+  - type: input
+    id: version
+    attributes:
+      label: Module version or commit
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Operating system, Apache version and backend mode
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Minimal synthetic reproduction
+      description: Include relevant directive names and the order of actions on each node.
+    validations:
+      required: true
+  - type: textarea
+    id: outcomes
+    attributes:
+      label: Expected and actual behavior
+      description: Summarize status or reason labels and whether the problem persists after recovery.
+    validations:
+      required: true

@@ -1,0 +1,146 @@
+# SPDX-License-Identifier: Apache-2.0
+# Adapted from mod_ja4 build tooling by the mod_repcache contributors.
+name: Release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version without v (X.Y.Z or X.Y.Z-rcN)
+        type: string
+        required: true
+      recover_from:
+        description: Only for a failed post-merge build. Full SHA of the reviewed failed main commit already integrated into develop.
+        type: string
+        required: false
+      publish:
+        description: Cut a release branch, merge tested PRs and publish. Leave unchecked to preview.
+        type: boolean
+        default: false
+
+concurrency:
+  group: repository-release
+  cancel-in-progress: false
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  plan:
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Check the requested version on a disposable tree
+        env:
+          VERSION_INPUT: ${{ inputs.version }}
+        run: python3 -B ci/release_version.py "$VERSION_INPUT"
+
+  promote:
+    needs: plan
+    if: inputs.publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: write
+    outputs:
+      commit: ${{ steps.promote.outputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Prepare the release branch and wait for its PR
+        id: promote
+        env:
+          RECOVER_FROM: ${{ inputs.recover_from }}
+          VERSION_INPUT: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_PR_TOKEN: ${{ secrets.RELEASE_PR_TOKEN }}
+        run: python3 -B ci/release.py promote
+
+  build:
+    needs: [plan, promote]
+    if: >-
+      always() && !cancelled() && needs.plan.result == 'success' &&
+      (needs.promote.result == 'success' || (!inputs.publish && needs.promote.result == 'skipped'))
+    uses: ./.github/workflows/build.yml
+    with:
+      source_sha: ${{ needs.promote.outputs.commit || github.sha }}
+      preview_version: ${{ !inputs.publish && inputs.version || '' }}
+
+  assemble:
+    needs: [build, promote]
+    if: >-
+      always() && !cancelled() && needs.build.result == 'success' &&
+      (!inputs.publish || needs.promote.result == 'success')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.promote.outputs.commit || github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: ${{ needs.build.outputs.package }}
+          path: tested
+      - name: Verify the tested package and assemble the release assets
+        env:
+          VERSION_INPUT: ${{ inputs.version }}
+          RELEASE_COMMIT: ${{ needs.promote.outputs.commit || github.sha }}
+          WINDOWS_MANIFEST: ${{ needs.build.outputs.manifest }}
+          WINDOWS_PACKAGE: ${{ needs.build.outputs.package }}
+          PREVIEW: ${{ !inputs.publish }}
+        run: python3 -B ci/assemble_release.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ inputs.publish && 'verified-release' || 'preview-only' }}
+          path: out/
+          if-no-files-found: error
+
+  publish:
+    needs: [promote, assemble]
+    if: inputs.publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: verified-release
+          path: out
+      - name: Generate notes, verify the draft assets, tag the exact commit and publish
+        env:
+          VERSION_INPUT: ${{ inputs.version }}
+          RELEASE_COMMIT: ${{ needs.promote.outputs.commit }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B ci/release.py publish
+
+  reconcile:
+    needs: [promote, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify main and bring the release back to develop through a checked PR
+        env:
+          VERSION_INPUT: ${{ inputs.version }}
+          RELEASE_COMMIT: ${{ needs.promote.outputs.commit }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_PR_TOKEN: ${{ secrets.RELEASE_PR_TOKEN }}
+        run: python3 -B ci/release.py reconcile
