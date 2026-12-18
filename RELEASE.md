@@ -1,6 +1,6 @@
 # Release mod_repcache
 
-Use the [Release action](https://github.com/danshome/mod-repcache/actions/workflows/release.yml) on `develop`. The normal path is a reviewed change in `develop`, a versioned branch, a checked pull request to `main`, a published release and a pull request back to `develop`.
+Use the [Release action](https://github.com/danshome/mod_repcache/actions/workflows/release.yml) on `develop`. The normal path is a reviewed change in `develop`, a versioned branch, a checked pull request to `main`, a published release and a pull request back to `develop`.
 
 **The commit on main must be the commit behind the most recently published tag.** Count release candidates as well as stable releases. GitHub’s Latest badge can still point to the stable release. A draft has no effect on that comparison. Keep the repository’s existing visibility.
 
@@ -38,6 +38,6 @@ Run **Actions → Verify release** after recovery. The check also runs for indep
 For an independent local check, authenticate the GitHub CLI with read access and run these commands from a clean checkout of `develop`.
 
 ```sh
-GITHUB_REPOSITORY=danshome/mod-repcache python3 -B ci/release.py audit
+GITHUB_REPOSITORY=danshome/mod_repcache python3 -B ci/release.py audit
 python3 -B -m unittest discover -s ci -p 'test_release*.py' -v
 ```

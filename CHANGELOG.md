@@ -1,8 +1,13 @@
 # Changelog
 
-See [Releases](https://github.com/danshome/mod-repcache/releases) for builds and checksums.
+See [Releases](https://github.com/danshome/mod_repcache/releases) for builds and checksums.
 
 ## Unreleased
+
+## 0.3.0-rc4
+
+- Allow explicitly configured unicast IPv4 endpoints outside private address ranges
+  during pairing and replication. Peer authentication and pinning are unchanged.
 
 ## 0.3.0-rc3
 

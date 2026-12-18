@@ -1,6 +1,6 @@
 # mod_repcache
 
-[![Build and test](https://github.com/danshome/mod-repcache/actions/workflows/build.yml/badge.svg?branch=develop)](https://github.com/danshome/mod-repcache/actions/workflows/build.yml)
+[![Build and test](https://github.com/danshome/mod_repcache/actions/workflows/build.yml/badge.svg?branch=develop)](https://github.com/danshome/mod_repcache/actions/workflows/build.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-1a7f37)](LICENSE)
 
 **Shared observation counters and ordered maps for two Apache HTTP Server 2.4 instances.**
@@ -50,14 +50,14 @@ privacy and the proposed signing process.
 
 ## Windows quick start
 
-Choose a Windows x64 runtime from [Releases](https://github.com/danshome/mod-repcache/releases)
+Choose a Windows x64 runtime from [Releases](https://github.com/danshome/mod_repcache/releases)
 or the **runtime-win64** artifact from a successful build. Check the archive's
 SHA-256 against an independently pinned value before extraction. The release
 archive contains the Windows x64 module, library, pairing utility and license
 files. Copy the contents of `Release` under Apache's server root, keeping
 `bin` and `modules` separate. Use all three binaries from the same archive.
 
-1. Choose a primary, a replica, their private IPv4 addresses and a TCP port.
+1. Choose a primary, a replica, their explicit unicast IPv4 addresses and a TCP port.
    Allow inbound connections to the primary on that port only from the replica.
    Keep both clocks synchronized within five seconds.
 2. Run the first command on the primary and the second on the replica. Replace

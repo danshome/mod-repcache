@@ -58,8 +58,11 @@ def windows(version, revision, name):
 
 
 def notes(version):
-    del version
-    return ("Windows x64 runtime for Apache 2.4 and source distribution. "
+    change = ("Pairing and replication now accept explicit unicast IPv4 endpoints "
+              "outside private ranges. Restrict the port to the configured peer. "
+              "Mutual TLS, key pinning and console verification are unchanged.\n\n"
+              if version == "0.3.0-rc4" else "")
+    return change + ("Windows x64 runtime for Apache 2.4 and source distribution. "
             "Use the same version and identical map files on both peers. "
             "Read the pairing and upgrade instructions before installation.")
 
