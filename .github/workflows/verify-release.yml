@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Adapted from mod_ja4 build tooling by the mod_repcache contributors.
 name: Verify release
+run-name: Verify the published module against main
 on:
   workflow_dispatch:
   release:

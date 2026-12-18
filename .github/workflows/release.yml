@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Adapted from mod_ja4 build tooling by the mod_repcache contributors.
 name: Release
+run-name: ${{ inputs.publish && 'Publish' || 'Preview' }} mod_repcache ${{ inputs.version }}
 on:
   workflow_dispatch:
     inputs:
