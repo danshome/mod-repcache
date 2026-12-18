@@ -57,8 +57,13 @@ console for enrollment and LocalSystem for the Apache service. For dedicated
 accounts, validate signing, file permissions and renewal under that identity
 before admission. Do not grant access to ordinary users.
 
-Both servers need an accurate clock, a direct private IPv4 route and the
-same version of the peer protocol. The primary binds only the configured
+Both servers need an accurate clock, direct IPv4 connectivity and the
+same version of the peer protocol. Use assigned unicast addresses on a
+restricted network. Globally assigned addresses are supported. Limit the
+port to the configured peer even during enrollment. Avoid subnet broadcast
+addresses. The parser rejects 0/8, link-local, multicast and reserved
+240/4 addresses, including limited broadcast. Loopback remains available
+for local tests. The primary binds only the configured
 local address. The replica initiates the connection. The pairing utility uses
 the same port as the runtime. Run it before starting paired operation.
 

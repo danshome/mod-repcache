@@ -61,8 +61,10 @@ sockaddr_in endpoint(const Address& addr) {
     out.sin_port=htons(addr.port);
     require(inet_pton(AF_INET,addr.ip.c_str(),&out.sin_addr)==1, "expected IPv4 address");
     auto ip=ntohl(out.sin_addr.s_addr);
-    require((ip >> 24)==127 || (ip >> 24)==10 || (ip >> 20)==0xac1 ||
-            (ip >> 16)==0xc0a8, "private or loopback address required");
+    // A restricted network may use globally assigned addresses. Still require
+    // a specific host, never a wildcard, link-local, multicast or reserved range.
+    require((ip >> 24)!=0 && (ip >> 16)!=0xa9fe && (ip >> 24)<224,
+            "expected a unicast IPv4 peer address");
     return out;
 }
 Socket make_socket() {

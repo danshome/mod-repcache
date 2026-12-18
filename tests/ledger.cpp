@@ -17,6 +17,16 @@ Id key(uint64_t n) {
     return v;
 }
 int main() {
+    // Parse documentation addresses without opening connections.
+    for (auto host : {"192.0.2.10","198.51.100.20","203.0.113.30","100.64.1.2",
+                      "127.0.0.1","10.1.2.3","172.16.2.3","192.168.1.2"}) {
+        Address addr(std::string(host)+":27244");
+        CHECK(addr.ip==host && addr.port==27244);
+    }
+    for (auto bad : {"0.0.0.0:1","0.1.2.3:1","169.254.1.2:1","224.0.0.1:1",
+                     "239.255.255.255:1","240.0.0.1:1","255.255.255.255:1",
+                     "localhost:1","192.0.2.10:0","192.0.2.10:65536","192.0.2.300:1"})
+        rejects([&] { (void)Address(bad); });
     Ledger a,b;
     const uint64_t t=1000000;
     {

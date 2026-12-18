@@ -12,7 +12,7 @@ import time
 
 from release_version import prepare
 
-REPO = "danshome/mod-repcache"
+REPO = "danshome/mod_repcache"
 PACKAGE = "mod_repcache"
 STAMP_FILES = {"CMakeLists.txt", "VERSION"}
 VERSION = re.compile(r"(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})(?:-rc([1-9][0-9]{0,5}))?")
